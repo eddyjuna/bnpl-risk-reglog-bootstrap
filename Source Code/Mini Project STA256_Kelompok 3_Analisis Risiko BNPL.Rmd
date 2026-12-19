@@ -1,0 +1,1083 @@
+---
+title: "Analisis Faktor-Faktor yang Memengaruhi Risiko Keterlambatan Pembayaran pada Layanan Buy Now, Pay Later (BNPL)"        
+subtitle: "Pendekatan Regresi Logistik Biner dan Bootstrap — Mini Project STA2561 Pemrograman Statistika"
+author: "Kelompok 3"                            
+format: html                             
+theme: cosmo
+code-tools: false
+toc: true                                 
+toc-location: left                       
+toc-depth: 4                              
+toc-title: ""                            
+smooth-scroll: true                        
+embed-resources: true 
+include-in-header: 
+ - text: |
+      <style>
+      /* ====== TOC tetap ====== */
+      #TOC {
+        position: fixed;
+        top: 0;
+        left: 30px;
+        width: 240px;
+        background: #ffffff;
+        border: 1px solid #ddd;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        padding: 12px;
+        z-index: 999;
+      }
+      #TOC h2 { display: none; }
+      #TOC ul { list-style: none; margin: 0; padding: 0; }
+      #TOC a {
+        display: block;
+        padding: 10px 14px;
+        font-size: 1.05em;
+        font-weight: 500;
+        color: #222;
+        text-decoration: none;
+        border-radius: 6px;
+        transition: all 0.25s ease;
+      }
+      #TOC a:hover {
+        background-color: rgba(13, 110, 253, 0.15);
+        color: #000;
+      }
+      #TOC a.active, #TOC li.active > a {
+        background-color: #dc3545 !important;
+        color: #fff !important;
+        font-weight: 600;
+      }
+
+      /* ====== Header Block ====== */
+      .quarto-title-block {
+        background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+        color: #222 !important;
+        padding: 35px 30px;
+        border-radius: 0 0 16px 16px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        text-align: center;
+        margin-bottom: 25px;
+      }
+
+      .quarto-title-block .title {
+        font-size: 2.2em;
+        font-weight: 700;
+        margin-bottom: 10px;
+        color: #0d47a1;
+      }
+
+      /* ====== Meta Info (Author, Published) ====== */
+      .quarto-title-meta {
+        display: flex;
+        justify-content: center;
+        gap: 40px;
+        margin-top: 8px;
+      }
+
+      .quarto-title-meta div {
+        background: #f8f9fa;
+        padding: 6px 14px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        text-align: center;
+      }
+
+      .quarto-title-meta-heading {
+        font-weight: 700;
+        font-size: 0.95em;
+        color: #0d47a1;
+        margin-bottom: 4px;
+      }
+
+      .quarto-title-meta-contents {
+        font-size: 0.95em;
+        color: #333;
+      }
+      </style>
+---
+
+**NAMA KELOMPOK 3 :**
+
+| Nama                     | NIM         |
+|--------------------------|-------------|
+| Eddy Junaidi             | X1005261002 |
+| Juryke Prasetyaning Tyas | M0501261024 |
+| Olivia Firdaus           | M0501261071 |
+
+------------------------------------------------------------------------
+
+# Pendahuluan
+
+## Latar Belakang
+
+Perkembangan teknologi finansial (*fintech*) telah mendorong pertumbuhan pesat layanan *Buy Now, Pay Later* (BNPL) sebagai alternatif kredit konsumen jangka pendek tanpa agunan yang terintegrasi langsung pada titik penjualan (*point of sale*). Berbeda dengan kartu kredit konvensional yang bersifat *revolving*, layanan BNPL menawarkan skema cicilan tetap dengan persyaratan yang jauh lebih mudah, proses pemeriksaan kredit (*underwriting*) yang minimal, bunga rendah atau bahkan 0%, serta pelaporan yang terbatas ke biro kredit. Studi empiris Di Maggio et al. (2022) mengungkapkan bahwa akses terhadap BNPL tidak hanya memicu peningkatan total pengeluaran dan porsi belanja ritel melalui *liquidity flypaper effect*, tetapi juga meningkatkan kerentanan likuiditas pengguna. Hal ini tercermin dari meningkatnya probabilitas pengguna mengalami biaya *overdraft*, saldo rendah, maupun keterlambatan pembayaran (*late fees*), terutama pada kelompok konsumen dengan keterbatasan likuiditas. Kondisi tersebut menegaskan bahwa kemudahan akses BNPL secara langsung berimplikasi pada meningkatnya risiko kredit, khususnya risiko keterlambatan pembayaran (*late payment*) dan gagal bayar (*default*).
+
+Dalam menghadapi risiko tersebut, penyedia layanan kredit ritel membutuhkan instrumen kuantitatif yang andal melalui sistem penilaian kelayakan kredit (*credit scoring*) dan *behavioural scoring*. Thomas (2000) menekankan bahwa pengembangan model *credit scoring* berfungsi untuk mengklasifikasikan debitur yang berpotensi lancar (*good*) dan bermasalah (*bad*) guna menekan tingkat gagal bayar serta mengoptimalkan keputusan pemberian kredit. Di antara berbagai pendekatan statistik, Regresi Logistik Biner telah lama menjadi standar dalam pemodelan probabilitas gagal bayar (*probability of default*/PD) karena kemampuannya mengestimasi peluang biner secara langsung, menghasilkan interpretasi yang jelas melalui *odds ratio*, serta memudahkan pengujian signifikansi variabel prediktor.
+
+Meskipun demikian, pengembangan model prediksi risiko kredit memerlukan evaluasi performa yang komprehensif dan validasi internal yang ketat. Lessmann et al. (2015) menyoroti bahwa dalam membandingkan atau mengevaluasi *scorecard*, penggunaan satu metrik saja sering kali tidak memadai; evaluasi sebaiknya mencakup ukuran diskriminasi (seperti kurva ROC dan AUC) serta ketepatan klasifikasi kategorikal yang sangat bergantung pada pemilihan ambang batas (*threshold*) keputusan. Selain itu, model prediktif yang dievaluasi hanya pada data pelatihan (*apparent performance*) cenderung menghasilkan estimasi yang terlalu optimistis (*optimism bias*). Oleh karena itu, metode *resampling* Bootstrap, diperkenalkan oleh Efron (1979) dan dibuktikan keunggulannya oleh Steyerberg et al. (2001) dalam validasi internal model regresi logistik, sangat diperlukan untuk menghasilkan estimasi parameter dan performa model yang stabil, konsisten, serta minimum bias. Berdasarkan urgensi tersebut, penelitian ini dilakukan untuk mengidentifikasi faktor-faktor penentu risiko keterlambatan pembayaran pada layanan BNPL sekaligus mengevaluasi performa dan kestabilan model Regresi Logistik Biner guna mendukung mitigasi risiko kredit.
+
+## Tujuan Analisis
+
+1.  **Mengeksplorasi karakteristik dan pola transaksi** pengguna layanan BNPL sebagai dasar pemahaman awal terhadap distribusi risiko keterlambatan pembayaran.
+
+2.  **Mengidentifikasi faktor-faktor yang berpengaruh signifikan** terhadap peluang keterlambatan pembayaran atau gagal bayar (*defaulted*) pada layanan BNPL melalui model Regresi Logistik Biner dan nilai *Odds Ratio* (OR).
+
+3.  **Mengevaluasi performa klasifikasi model prediksi risiko kredit** menggunakan metrik evaluasi komprehensif serta membandingkan efektivitas threshold standar dan threshold optimal.
+
+4.  **Menguji kestabilan dan konsistensi estimasi koefisien model** menggunakan metode *resampling* Bootstrap untuk memvalidasi keandalan internal model.
+
+## Sumber Data dan Variabel
+
+Dataset yang digunakan adalah **Buy Now, Pay Later (BNPL) Dataset** dari platform *open source* **Kaggle** yang dipublikasikan oleh Viraj Bhanage:\
+🔗 <https://www.kaggle.com/datasets/bhanageviraj/buy-now-pay-later-bnpl-dataset>
+
+Dataset ini merupakan data sekunder berbentuk **data sintetis (*synthetic/simulated data*)** yang terdiri atas 50.000 baris transaksi dan dirancang menyerupai pola transaksi dunia nyata untuk keperluan analisis risiko kredit dengan tetap menjaga privasi pengguna.
+
+| No | Nama Variabel | Tipe | Peran | Keterangan |
+|:-------------:|:--------------|:--------------|:--------------|:--------------|
+| 1 | `Transaction_ID` | Kategorik / ID | Dihapus saat pemodelan | Identitas unik setiap transaksi |
+| 2 | `Customer_Age` | Numerik | Prediktor ($X_1$) | Usia pelanggan (tahun) |
+| 3 | `Gender` | Kategorik | Prediktor ($X_2$) | Jenis kelamin pelanggan |
+| 4 | `Annual_Income` | Numerik | Prediktor ($X_3$) | Pendapatan tahunan pelanggan |
+| 5 | `Credit_Score` | Numerik | Prediktor ($X_4$) | Skor kelayakan kredit pelanggan |
+| 6 | `Purchase_Category` | Kategorik | Prediktor ($X_5$) | Kategori produk yang dibeli |
+| 7 | `BNPL_Provider` | Kategorik | Prediktor ($X_6$) | Penyedia layanan BNPL (Affirm, Afterpay, dll.) |
+| 8 | `Purchase_Amount` | Numerik | Prediktor ($X_7$) | Nominal transaksi pembelian |
+| 9 | `Device_Type` | Kategorik | Prediktor ($X_8$) | Perangkat yang digunakan (Desktop, Mobile, dll.) |
+| 10 | `Connection_Type` | Kategorik | Prediktor ($X_9$) | Jenis koneksi internet (4G/5G, WiFi, VPN, dll.) |
+| 11 | `Checkout_Time_Seconds` | Numerik | Prediktor ($X_{10}$) | Durasi waktu proses *checkout* (detik) |
+| 12 | `Browser` | Kategorik | Prediktor ($X_{11}$) | Peramban yang digunakan saat transaksi |
+| 13 | `Repayment_Status` | Kategorik | Dasar pembentukan target | Status asli (*Paid On Time*, *Late Payment*, *Defaulted*) |
+| 14 | `Risk` | Biner (`0`/`1`) | **Respon (**$Y$) | `0` = Tidak Berisiko (*Paid On Time*), `1` = Berisiko (*Late/Defaulted*) |
+
+------------------------------------------------------------------------
+
+# Metodologi
+
+## Tahapan Analisis
+
+Alur pengerjaan penelitian ini terbagi menjadi empat tahap utama:
+
+1\. **Penyiapan & Pembersihan Data (*Data Wrangling*):** Impor data, pemeriksaan dimensi, tipe data, *missing value*, duplikasi, serta pembentukan variabel respon biner `Risk` dan konversi tipe *factor* untuk seluruh peubah kategorik.
+
+2\. **Eksplorasi Data (EDA):** Ringkasan statistik deskriptif serta visualisasi distribusi variabel numerik, korelasi, dan proporsi risiko pada setiap kategori.
+
+3\. **Pemodelan Regresi Logistik Biner & Evaluasi:** Pemodelan penuh untuk interpretasi *Odds Ratio*, dilanjutkan pembagian data *training* (80%) dan *testing* (20%) secara terstratifikasi (*stratified split*), evaluasi *Confusion Matrix*, kurva ROC/AUC, serta optimasi *threshold* dengan indeks Youden.
+
+4\. **Uji Stabilitas dengan *Bootstrap*:** Pengambilan sampel ulang dengan pengembalian (*resampling with replacement*) sebanyak $B = 500$ kali untuk memperoleh rata-rata koefisien, *standard error bootstrap*, dan interval kepercayaan 95%.
+
+## Metodologi Analisis
+
+### Regresi Logistik Biner
+
+Regresi logistik biner digunakan untuk memodelkan peluang terjadinya kejadian biner ($Y = 1$, yaitu transaksi Berisiko) berdasarkan sekumpulan variabel prediktor $X$ (numerik maupun kategorik). Transformasi *logit* dari model ini dinyatakan sebagai:
+
+$$\text{logit}(p) = \ln\left(\frac{p}{1 - p}\right) = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \dots + \beta_k X_k$$
+
+Estimasi parameter $\beta$ dilakukan menggunakan metode *Maximum Likelihood Estimation* (MLE). Besar pengaruh setiap peubah diinterpretasikan menggunakan ***Odds Ratio*** **(OR)**, yaitu $OR = e^{\beta_j}$ (dengan asumsi peubah prediktor lainnya dianggap konstan / *ceteris paribus*):
+
+- **Jika** $OR > 1$ ($\beta_j > 0$): Kenaikan satu satuan pada peubah $X_j$ (atau kategori tersebut dibandingkan kategori referensi) **meningkatkan** kecenderungan (*odds*) terjadinya transaksi berisiko sebesar $OR$ kali lipat, atau meningkat sebesar $(OR - 1) \times 100\%$.
+
+- **Jika** $OR < 1$ ($\beta_j < 0$): Kenaikan satu satuan pada peubah $X_j$ **menurunkan** kecenderungan (*odds*) terjadinya transaksi berisiko sebesar $OR$ kali lipat, atau menurun sebesar $(1 - OR) \times 100\%$.
+
+- **Jika** $OR = 1$ ($\beta_j = 0$): Tidak terdapat hubungan antara peubah $X_j$ dengan peluang terjadinya transaksi berisiko.
+
+**Uji Parameter dan Kelayakan Model**
+
+- **Uji Simultan (*Likelihood Ratio Test* / Uji** $G$)\
+  Digunakan untuk mengetahui apakah seluruh variabel prediktor secara serentak berpengaruh terhadap variabel respon.
+  - $H_0 : \beta_1 = \beta_2 = \dots = \beta_k = 0$ (tidak ada prediktor yang berpengaruh secara simultan).
+  - $H_1 :$ Minimal terdapat satu $\beta_j \neq 0$ (minimal satu prediktor berpengaruh).
+  - **Statistik Uji:** $$G = -2 \ln \left( \frac{L_0}{L_1} \right) = D_{\text{null}} - D_{\text{residual}}$$ dengan $L_0$ adalah *likelihood* model tanpa prediktor (*null model*) dan $L_1$ adalah *likelihood* model dengan seluruh prediktor.
+  - **Keputusan:** Tolak $H_0$ jika $G > \chi^2_{(\alpha, k)}$ atau $p\text{-value} < \alpha$ ($0{,}05$).
+- **Uji Parsial (Uji Wald)**\
+  Digunakan untuk menguji pengaruh masing-masing variabel prediktor secara individu terhadap variabel respon.
+  - $H_0 : \beta_j = 0$ (prediktor ke-$j$ tidak berpengaruh signifikan).
+  - $H_1 : \beta_j \neq 0$ (prediktor ke-$j$ berpengaruh signifikan).
+  - **Statistik Uji:** $$W = \left( \frac{\hat{\beta}_j}{SE(\hat{\beta}_j)} \right)^2 \quad \text{atau} \quad Z = \frac{\hat{\beta}_j}{SE(\hat{\beta}_j)}$$
+  - **Keputusan:** Tolak $H_0$ jika $W > \chi^2_{(\alpha, 1)}$, $|Z| > Z_{\alpha/2}$, atau $p\text{-value} < \alpha$ ($0{,}05$).
+- **Uji Multikolinieritas (*Variance Inflation Factor* / VIF)**\
+  Digunakan untuk memeriksa ada tidaknya korelasi tinggi antar variabel prediktor yang dapat mengganggu kestabilan estimasi parameter.
+  - **Kriteria:** Nilai $\text{VIF} < 5$ (atau $< 10$) menandakan tidak terdapat multikolinieritas yang serius antar variabel prediktor.
+
+### *Resampling* Bootstrap
+
+*Bootstrap* adalah metode *resampling* non-parametrik (Efron, 1979) yang digunakan untuk menguji kestabilan dan validitas internal estimasi parameter model tanpa bergantung pada asumsi distribusi tertentu. Prosedur ini dinilai lebih efisien dalam menekan bias optimisme (*optimism bias*) pada validasi internal model regresi logistik (Steyerberg et al., 2001).
+
+Prosedur ini bekerja dengan mengambil sampel ulang berukuran $n$ secara acak dengan pengembalian (*with replacement*) dari data asal sebanyak $B$ kali (misalnya $B = 500$ replikasi). Pada setiap sampel ulang ke-$b$ ($b = 1, 2, \dots, B$), model regresi logistik diestimasi kembali sehingga diperoleh estimasi koefisien $\hat{\beta}_j^{*(b)}$. Dari kumpulan $B$ estimasi tersebut dihitung:
+
+1.  **Rata-rata Estimasi Bootstrap (**$\bar{\beta}_j^*$): $$\bar{\beta}_j^* = \frac{1}{B} \sum_{b=1}^{B} \hat{\beta}_j^{*(b)}$$
+
+2.  ***Standard Error*** **Bootstrap (**$SE_{\text{boot}}$): Mengukur keragaman atau fluktuasi estimasi koefisien antar sampel ulang (Efron, 1979): $$SE_{\text{boot}}(\hat{\beta}_j) = \sqrt{\frac{1}{B - 1} \sum_{b=1}^{B} \left(\hat{\beta}_j^{*(b)} - \bar{\beta}_j^*\right)^2}$$
+
+3.  **Interval Kepercayaan *Percentile* 95%:** Diambil langsung dari kuantil ke-2,5% dan ke-97,5% distribusi empiris $\hat{\beta}_j^*$: $$CI_{95\%} = \left[ \hat{\beta}_{j, (\alpha/2)}^*, \; \hat{\beta}_{j, (1 - \alpha/2)}^* \right] = \left[ Q_{0,025}(\hat{\beta}_j^*), \; Q_{0,975}(\hat{\beta}_j^*) \right]$$
+
+    Apabila rentang interval kepercayaan tersebut **tidak memuat angka 0**, maka arah pengaruh variabel dinilai konsisten, signifikan, dan stabil terhadap variasi sampel.
+
+# Persiapan dan Cleaning Data
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(scales)
+library(corrplot)
+library(pROC)
+library(knitr)
+library(ResourceSelection)
+library(car)
+```
+
+```{r}
+Data_Paylater <- read.csv(
+  "D:/bnpl_dataset_v2.csv",
+  sep = ";",
+  stringsAsFactors = TRUE
+)
+```
+
+## Pemeriksaan Awal Data
+
+Pemeriksaan awal dilakukan untuk mengetahui ukuran mengetahui ukuran dataset, nama variabel, tipe data, ringkasan statistik, missing value, dan duplikasi data.
+
+```{r}
+dim(Data_Paylater)                          # Ukuran data (baris x kolom)
+sum(is.na(Data_Paylater))                   # Total missing value
+sum(duplicated(Data_Paylater))              # Data duplikat penuh
+sum(duplicated(Data_Paylater$Transaction_ID)) # Transaction_ID duplikat
+
+names(Data_Paylater)
+colSums(is.na(Data_Paylater))
+```
+
+## Distribusi Status Pembayaran & Pembentukan Variabel Respon (`Risk`)
+
+Variabel `Repayment_Status` merepresentasikan status pelunasan transaksi yang ditransformasi menjadi variabel respon biner (`Risk`), yaitu **1 (Berisiko)** untuk *Late Payment* dan *Defaulted*, serta **0 (Tidak Berisiko)** untuk *Paid On Time*.
+
+```{r}
+# Distribusi asli
+tab_status <- as.data.frame(table(Status = Data_Paylater$Repayment_Status)) %>%
+  mutate(Persentase = round(Freq / sum(Freq) * 100, 2))
+kable(tab_status, caption = "Distribusi Status Pembayaran Asli")
+
+# Membentuk variabel respon biner Risk
+Data_Paylater$Risk <- ifelse(
+  Data_Paylater$Repayment_Status == "Paid On Time", 0, 1
+)
+Data_Paylater$Risk <- factor(
+  Data_Paylater$Risk,
+  levels = c(0, 1),
+  labels = c("Tidak Berisiko", "Berisiko")
+)
+
+tab_risk <- as.data.frame(table(Risk = Data_Paylater$Risk)) %>%
+  mutate(Persentase = round(Freq / sum(Freq) * 100, 2))
+kable(tab_risk, caption = "Distribusi Variabel Respon (Risk)")
+```
+
+```{r}
+plot_risk <- ggplot(tab_risk, aes(x = Risk, y = Freq, fill = Risk)) +
+  geom_col(width = 0.55, show.legend = FALSE) +
+  geom_text(
+    aes(label = paste0(comma(Freq), " (", Persentase, "%)")),
+    vjust = -0.5, fontface = "bold"
+  ) +
+  scale_fill_manual(values = c("Tidak Berisiko" = "lightblue", "Berisiko" = "red")) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
+  labs(
+    title = "Distribusi Status Risiko Pembayaran BNPL",
+    x = "Status Risiko",
+    y = "Jumlah Transaksi"
+  ) +
+  theme_minimal()
+
+# Menampilkan grafik
+plot_risk
+
+# Menyimpan grafik
+ggsave(
+  filename = "distribusi_risiko_bnpl.png",
+  plot = plot_risk,
+  width = 8,
+  height = 5,
+  dpi = 300
+)
+```
+
+# Exploratory Data Analysis (EDA)
+
+## Statistik Deskriptif Variabel Numerik
+
+```{r}
+# Ringkasan statistik variabel numerik
+summary(Data_Paylater[, c(
+  "Customer_Age",
+  "Annual_Income",
+  "Credit_Score",
+  "Purchase_Amount",
+  "Checkout_Time_Seconds"
+)])
+```
+
+## Distribusi Variabel Numerik
+
+```{r}
+# Menyimpan ke file PNG
+png(
+  filename = "distribusi_numerik_bnpl.png",
+  width = 12,
+  height = 6,
+  units = "in",
+  res = 300
+)
+
+# Mengatur tampilan grafik menjadi 2 baris dan 3 kolom
+par(mfrow = c(2, 3))
+
+# 1. Usia
+h1 <- hist(Data_Paylater$Customer_Age, main = "Distribusi Usia",
+           xlab = "Usia", ylab = "Frekuensi", col = "lightblue", border = "white")
+d1 <- density(Data_Paylater$Customer_Age)
+lines(d1$x, d1$y * length(Data_Paylater$Customer_Age) * diff(h1$breaks)[1], col = "red", lwd = 2)
+
+# 2. Pendapatan
+h2 <- hist(Data_Paylater$Annual_Income, main = "Distribusi Pendapatan",
+           xlab = "Pendapatan", ylab = "Frekuensi", col = "lightblue", border = "white")
+d2 <- density(Data_Paylater$Annual_Income)
+lines(d2$x, d2$y * length(Data_Paylater$Annual_Income) * diff(h2$breaks)[1], col = "red", lwd = 2)
+
+# 3. Credit Score
+h3 <- hist(Data_Paylater$Credit_Score, main = "Distribusi Credit Score",
+           xlab = "Credit Score", ylab = "Frekuensi", col = "lightblue", border = "white")
+d3 <- density(Data_Paylater$Credit_Score)
+lines(d3$x, d3$y * length(Data_Paylater$Credit_Score) * diff(h3$breaks)[1], col = "red", lwd = 2)
+
+# 4. Jumlah Pembelian
+h4 <- hist(Data_Paylater$Purchase_Amount, main = "Distribusi Jumlah Pembelian",
+           xlab = "Purchase Amount", ylab = "Frekuensi", col = "lightblue", border = "white")
+d4 <- density(Data_Paylater$Purchase_Amount)
+lines(d4$x, d4$y * length(Data_Paylater$Purchase_Amount) * diff(h4$breaks)[1], col = "red", lwd = 2)
+
+# 5. Waktu Checkout
+h5 <- hist(Data_Paylater$Checkout_Time_Seconds, main = "Distribusi Waktu Checkout",
+           xlab = "Waktu (detik)", ylab = "Frekuensi", col = "lightblue", border = "white")
+d5 <- density(Data_Paylater$Checkout_Time_Seconds)
+lines(d5$x, d5$y * length(Data_Paylater$Checkout_Time_Seconds) * diff(h5$breaks)[1], col = "red", lwd = 2)
+
+# Mengembalikan pengaturan grafik dan menutup file PNG
+par(mfrow = c(1, 1))
+dev.off()
+
+include_graphics("distribusi_numerik_bnpl.png")
+```
+
+## Perbandingan Variabel Numerik Berdasarkan Risiko
+
+```{r}
+# Menyimpan ke file PNG
+png(
+  filename = "boxplot_numerik_risiko_bnpl.png",
+  width = 12,
+  height = 6,
+  units = "in",
+  res = 300
+)
+
+# Mengatur tampilan grafik menjadi 2 baris dan 3 kolom
+par(mfrow = c(2, 3))
+
+# 1. Usia
+boxplot(Customer_Age ~ Risk,
+        data = Data_Paylater,
+        main = "Usia berdasarkan Risiko",
+        xlab = "Status Risiko",
+        ylab = "Usia",
+        col = c("lightblue", "red"),
+        border = "gray30")
+
+# 2. Pendapatan
+boxplot(Annual_Income ~ Risk,
+        data = Data_Paylater,
+        main = "Pendapatan berdasarkan Risiko",
+        xlab = "Status Risiko",
+        ylab = "Pendapatan",
+        col = c("lightblue", "red"),
+        border = "gray30")
+
+# 3. Credit Score
+boxplot(Credit_Score ~ Risk,
+        data = Data_Paylater,
+        main = "Credit Score berdasarkan Risiko",
+        xlab = "Status Risiko",
+        ylab = "Credit Score",
+        col = c("lightblue", "red"),
+        border = "gray30")
+
+# 4. Jumlah Pembelian
+boxplot(Purchase_Amount ~ Risk,
+        data = Data_Paylater,
+        main = "Jumlah Pembelian berdasarkan Risiko",
+        xlab = "Status Risiko",
+        ylab = "Purchase Amount",
+        col = c("lightblue", "red"),
+        border = "gray30")
+
+# 5. Waktu Checkout
+boxplot(Checkout_Time_Seconds ~ Risk,
+        data = Data_Paylater,
+        main = "Waktu Checkout berdasarkan Risiko",
+        xlab = "Status Risiko",
+        ylab = "Waktu (detik)",
+        col = c("lightblue", "red"),
+        border = "gray30")
+
+# Mengembalikan tampilan grafik dan menutup file PNG
+par(mfrow = c(1, 1))
+dev.off()
+
+include_graphics("boxplot_numerik_risiko_bnpl.png")
+```
+
+## Matriks Korelasi Variabel Numerik
+
+```{r}
+# Definisikan kolom numerik
+num_cols <- c(
+  "Customer_Age",
+  "Annual_Income",
+  "Credit_Score",
+  "Purchase_Amount",
+  "Checkout_Time_Seconds"
+)
+
+cor_mat <- cor(Data_Paylater[, num_cols])
+
+# Menyimpan ke file PNG (300 DPI)
+png(
+  filename = "heatmap_korelasi_bnpl.png",
+  width = 8,
+  height = 6,
+  units = "in",
+  res = 300
+)
+
+corrplot(
+  cor_mat, method = "color", type = "upper",
+  tl.col = "black", tl.cex = 0.9, addCoef.col = "black",
+  col = colorRampPalette(c("red", "white", "lightblue"))(200),
+  title = "Heatmap Korelasi Variabel Numerik", mar = c(0, 0, 2, 0)
+)
+
+dev.off()
+
+include_graphics("heatmap_korelasi_bnpl.png")
+```
+
+## Proporsi Risiko Berdasarkan Variabel Kategorik
+
+```{r}
+cat_cols <- c(
+  "Gender", "Purchase_Category", "BNPL_Provider",
+  "Device_Type", "Connection_Type", "Browser"
+)
+
+# Membuat data ringkasan proporsi
+data_kat <- Data_Paylater %>%
+  select(all_of(cat_cols), Risk) %>%
+  pivot_longer(-Risk, names_to = "Variabel", values_to = "Kategori") %>%
+  count(Variabel, Kategori, Risk) %>%
+  group_by(Variabel, Kategori) %>%
+  mutate(Persentase = round(n / sum(n) * 100, 2)) %>%
+  ungroup()
+
+# Menampilkan sebagai Tabel
+tabel_kat <- data_kat %>%
+  select(Variabel, Kategori, Risk, n, Persentase) %>%
+  pivot_wider(
+    names_from = Risk,
+    values_from = c(n, Persentase),
+    values_fill = 0
+  )
+
+kable(tabel_kat, caption = "Distribusi dan Proporsi Risiko Pembayaran berdasarkan Variabel Kategorik")
+```
+
+```{r}
+# Grafik dengan label persentase
+plot_kat <- ggplot(data_kat, aes(x = Kategori, y = n, fill = Risk)) +
+  geom_col(position = "fill", width = 0.7) +
+  geom_text(
+    aes(label = paste0(round(Persentase, 1), "%")),
+    position = position_fill(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    size = 3
+  ) +
+  facet_wrap(~ Variabel, scales = "free_x", ncol = 3) +
+  scale_fill_manual(values = c("Tidak Berisiko" = "lightblue", "Berisiko" = "red")) +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Proporsi Risiko Pembayaran pada Setiap Variabel Kategorik",
+    x = NULL, y = "Persentase (%)", fill = "Status Risiko"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1), legend.position = "bottom")
+
+# Menampilkan grafik
+plot_kat
+
+# Menyimpan grafik
+ggsave(
+  filename = "proporsi_kategorik_risiko_bnpl.png",
+  plot = plot_kat,
+  width = 12,
+  height = 7,
+  dpi = 300
+)
+```
+
+# Persiapan Data Pemodelan
+
+```{r}
+# Mengubah variabel kategorik menjadi factor
+Data_Paylater[cat_cols] <- lapply(Data_Paylater[cat_cols], as.factor)
+
+# Memeriksa kembali struktur data
+str(Data_Paylater)
+
+# Menghapus variabel ID dan status pembayaran asli
+Data_Model <- Data_Paylater[, c(
+  "Customer_Age",
+  "Gender",
+  "Annual_Income",
+  "Credit_Score",
+  "Purchase_Category",
+  "BNPL_Provider",
+  "Purchase_Amount",
+  "Device_Type",
+  "Connection_Type",
+  "Checkout_Time_Seconds",
+  "Browser",
+  "Risk"
+)]
+
+# Melihat struktur dataset pemodelan
+str(Data_Model)
+
+# Melihat ukuran dataset pemodelan
+dim(Data_Model)
+```
+
+# Regresi Logistik Biner
+
+## Pembentukan Model Penuh
+
+```{r}
+Model_Logistik <- glm(
+  Risk ~ Customer_Age + Gender + Annual_Income +
+    Credit_Score + Purchase_Category + BNPL_Provider +
+    Purchase_Amount + Device_Type + Connection_Type +
+    Checkout_Time_Seconds + Browser,
+  data = Data_Model,
+  family = binomial(link = "logit")
+)
+
+# Ekstraksi koefisien dari summary model
+ringkasan <- summary(Model_Logistik)$coefficients
+
+# Membuat data frame tabel hasil uji parsial (Wald)
+tabel_regresi <- data.frame(
+  Variabel = rownames(ringkasan),
+  Estimate = round(ringkasan[, "Estimate"], 4),
+  Std_Error = round(ringkasan[, "Std. Error"], 4),
+  Z_Value = round(ringkasan[, "z value"], 4),
+  P_Value = sprintf("%.4f", ringkasan[, "Pr(>|z|)"]),
+  Keputusan = ifelse(
+    ringkasan[, "Pr(>|z|)"] < 0.05,
+    "Signifikan",
+    "Tidak Signifikan"
+  ),
+  row.names = NULL
+)
+
+# Menampilkan tabel dengan kable
+kable(
+  tabel_regresi,
+  caption = "Hasil Estimasi dan Uji Parsial (Wald) Model Regresi Logistik Biner",
+  align = c("l", "r", "r", "r", "r", "c")
+)
+```
+
+### Uji Simultan (Likelihood Ratio Test)
+
+```{r}
+# Model null (hanya intercept)
+Model_Null <- glm(Risk ~ 1, data = Data_Model, family = binomial(link = "logit"))
+
+# Uji Likelihood Ratio (Simultan)
+LRT <- anova(Model_Null, Model_Logistik, test = "Chisq")
+print(LRT)
+
+# Ekstraksi nilai statistik dan p-value
+chi_sq <- LRT$Deviance[2]
+df_lrt <- LRT$Df[2]
+p_lrt  <- LRT$`Pr(>Chi)`[2]
+
+tabel_lrt <- data.frame(
+  Statistik_Uji = "Likelihood Ratio (G)",
+  Nilai_Chisq   = round(chi_sq, 4),
+  df            = df_lrt,
+  p_value       = sprintf("%.4f", p_lrt),
+  Keputusan     = ifelse(p_lrt < 0.05, "Tolak H0 (Signifikan secara simultan)", "Gagal Tolak H0")
+)
+
+kable(tabel_lrt, caption = "Hasil Uji Simultan (Likelihood Ratio Test)")
+```
+
+### Uji Multikolinearitas (*Variance Inflation Factor* / VIF)
+
+```{r}
+nilai_vif <- vif(Model_Logistik)
+
+tabel_vif <- data.frame(
+  Variabel = rownames(nilai_vif),
+  nilai_vif,
+  row.names = NULL,
+  check.names = FALSE
+)
+
+tabel_vif$Keterangan <- ifelse(
+  tabel_vif$`GVIF^(1/(2*Df))` < 5,
+  "Tidak Ada Multikolinearitas",
+  "Ada Multikolinearitas"
+)
+
+kable(tabel_vif, digits = 4, caption = "Hasil Uji Multikolinearitas (VIF/GVIF)")
+```
+
+## *Odds Ratio* dan Interval Kepercayaan 95%
+
+```{r}
+OR <- exp(coef(Model_Logistik))
+CI <- exp(confint.default(Model_Logistik))
+
+Hasil_OR <- data.frame(
+  Variabel = names(OR),
+  Odds_Ratio = round(OR, 4),
+  CI_Bawah = round(CI[, 1], 4),
+  CI_Atas = round(CI[, 2], 4),
+  row.names = NULL
+)
+
+kable(Hasil_OR, caption = "Nilai Odds Ratio (OR) dan Interval Kepercayaan 95%")
+```
+
+```{r}
+plot_or <- Hasil_OR %>%
+  filter(Variabel != "(Intercept)") %>%
+  mutate(Status = ifelse(CI_Bawah > 1 | CI_Atas < 1, "Signifikan", "Tidak Signifikan")) %>%
+  ggplot(aes(x = Odds_Ratio, y = reorder(Variabel, Odds_Ratio), color = Status)) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "gray40") +
+  geom_errorbarh(aes(xmin = CI_Bawah, xmax = CI_Atas), height = 0.25) +
+  geom_point(size = 2.5) +
+  scale_color_manual(values = c("Signifikan" = "red", "Tidak Signifikan" = "lightblue")) +
+  labs(title = "Forest Plot Odds Ratio (CI 95%)", x = "Odds Ratio", y = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+# Menampilkan grafik
+plot_or
+
+# Menyimpan ke PNG
+ggsave("forest_plot_or_bnpl.png", plot = plot_or, width = 9, height = 6, dpi = 300)
+```
+
+Berdasarkan hasil pemodelan regresi logistik biner terhadap 50.000 transaksi BNPL, diperoleh **enam koefisien prediktor yang signifikan** pada taraf signifikansi 5%, yaitu *Annual Income*, *Credit Score*, *BNPL Provider* kategori *Afterpay*, *Device Type* kategori *Mobile*, *Connection Type* kategori *VPN*, dan *Checkout Time Seconds*. Interpretasi dilakukan menggunakan nilai *Odds Ratio* (OR) dengan kategori **Berisiko** sebagai kejadian yang dimodelkan.
+
+- **Annual Income:** Memiliki nilai koefisien (*Estimate*) sebesar **0,0000** (nilai aslinya bernilai negatif sangat kecil, terlihat dari *Z-Value* sebesar **-7,7740**) dengan *p-value* sebesar **0,0000**. Pada tabel OR, nilai OR beserta interval kepercayaan 95%-nya tertulis **1,0000 (1,0000–1,0000)** karena efek per 1 satuan pendapatan sangat kecil saat dibulatkan 4 desimal. Namun, secara praktis (jika dihitung per kenaikan **10.000 satuan** pendapatan), hal tersebut berasosiasi dengan penurunan *odds* transaksi berisiko secara signifikan, dengan asumsi variabel lain konstan.
+
+- **Credit Score:** Memiliki koefisien sebesar **-0,0042** dengan *p-value* sebesar **0,0000** dan OR sebesar **0,9958** (CI 95%: **0,9957–0,9960**). Artinya, setiap kenaikan 1 poin *Credit Score* berhubungan dengan penurunan *odds* transaksi berisiko sekitar **0,42%**, dengan asumsi variabel lain konstan. Karena seluruh rentang interval kepercayaan berada di bawah 1, hubungan ini signifikan secara statistik.
+
+- **BNPL Provider (Afterpay):** Memiliki koefisien sebesar **0,1611** dengan *p-value* sebesar **0,0000** dan OR sebesar **1,1747** (CI 95%: **1,1048–1,2491**). Artinya, dibandingkan dengan *Affirm* sebagai kategori referensi, transaksi menggunakan *Afterpay* memiliki *odds* mengalami risiko keterlambatan pembayaran atau gagal bayar sekitar **17,47% lebih tinggi**, dengan asumsi variabel lain konstan.
+
+- **Device Type (Mobile):** Memiliki koefisien sebesar **0,0641** dengan *p-value* sebesar **0,0104** dan OR sebesar **1,0662** (CI 95%: **1,0152–1,1197**). Artinya, dibandingkan dengan perangkat *Desktop* sebagai kategori referensi, transaksi melalui perangkat *Mobile* memiliki *odds* berisiko sekitar **6,62% lebih tinggi**, dengan asumsi variabel lain konstan.
+
+- **Connection Type (VPN):** Memiliki koefisien sebesar **1,1352** dengan *p-value* sebesar **0,0000** dan OR sebesar **3,1119** (CI 95%: **2,9043–3,3345**). Artinya, dibandingkan dengan koneksi *4G/5G* sebagai kategori referensi, transaksi yang menggunakan *VPN* memiliki *odds* berisiko sekitar **3,11 kali lebih besar** (atau **211,19% lebih tinggi**), dengan asumsi variabel lain konstan.
+
+- **Checkout Time Seconds:** Memiliki koefisien sebesar **-0,0006** dengan *p-value* sebesar **0,0079** dan OR sebesar **0,9994** (CI 95%: **0,9990–0,9998**). Artinya, setiap kenaikan 1 detik waktu *checkout* berhubungan dengan penurunan *odds* transaksi berisiko sekitar **0,06%** (atau sekitar **0,58%** untuk setiap tambahan 10 detik), dengan asumsi variabel lain konstan.
+
+Sementara itu, variabel *Customer Age* (*p* = **0,2888**), *Gender* (*Male*: *p* = **0,8549**; *Non-Binary*: *p* = **0,9000**), *Purchase Category* (seluruh kategori memiliki *p* \> **0,05**), *Purchase Amount* (*p* = **0,9315**), *BNPL Provider* (*Klarna*: *p* = **0,6909**; *Sezzle*: *p* = **0,9869**), *Device Type Tablet* (*p* = **0,7750**), *Connection Type WiFi* (*p* = **0,0604**), serta seluruh kategori *Browser* (*Edge*: *p* = **0,7859**; *Firefox*: *p* = **0,7674**; *Safari*: *p* = **0,4533**) belum menunjukkan hubungan yang signifikan secara statistik pada taraf 5%. Hal ini juga tercermin dari interval kepercayaan 95% nilai OR masing-masing variabel yang mencakup angka 1.
+
+Secara keseluruhan, hasil pemodelan menunjukkan bahwa *Annual Income*, *Credit Score*, *BNPL Provider* kategori *Afterpay*, *Device Type* kategori *Mobile*, *Connection Type* kategori *VPN*, dan *Checkout Time Seconds* memiliki hubungan yang signifikan dengan risiko keterlambatan pembayaran atau gagal bayar. Di antara seluruh variabel kategorik yang signifikan, penggunaan **VPN** menunjukkan hubungan yang paling kuat berdasarkan nilai *Odds Ratio* (**3,1119**). Seluruh interpretasi tersebut menunjukkan hubungan statistik dengan asumsi variabel lain konstan (*ceteris paribus*), bukan hubungan sebab-akibat.
+
+# Evaluasi Kemampuan Prediksi Model
+
+## Pembagian Data Training dan Testing
+
+```{r}
+# Menentukan seed agar hasil dapat direproduksi
+set.seed(123)
+
+# Memisahkan indeks berdasarkan kategori Risk
+id_tidak <- which(Data_Model$Risk == "Tidak Berisiko")
+id_berisiko <- which(Data_Model$Risk == "Berisiko")
+
+# Mengambil 80% dari masing-masing kategori
+train_id <- c(
+  sample(id_tidak, floor(0.8 * length(id_tidak))),
+  sample(id_berisiko, floor(0.8 * length(id_berisiko)))
+)
+
+# Membentuk data training dan testing
+Data_Train <- Data_Model[train_id, ]
+Data_Test <- Data_Model[-train_id, ]
+
+# Memeriksa ukuran data
+dim(Data_Train)
+dim(Data_Test)
+
+# Memeriksa proporsi kategori Risk
+prop.table(table(Data_Train$Risk)) * 100
+prop.table(table(Data_Test$Risk)) * 100
+```
+
+## Pemodelan pada Data Training
+
+```{r}
+# Membentuk model regresi logistik pada data training
+Model_Train <- glm(
+  Risk ~ Customer_Age + Gender + Annual_Income +
+    Credit_Score + Purchase_Category + BNPL_Provider +
+    Purchase_Amount + Device_Type + Connection_Type +
+    Checkout_Time_Seconds + Browser,
+  data = Data_Train,
+  family = binomial(link = "logit")
+)
+
+# Ekstraksi koefisien dari summary Model_Train
+ringkasan_train <- summary(Model_Train)$coefficients
+
+# Membuat data frame tabel hasil uji parsial (Wald)
+tabel_train <- data.frame(
+  Variabel = rownames(ringkasan_train),
+  Estimate = round(ringkasan_train[, "Estimate"], 4),
+  Std_Error = round(ringkasan_train[, "Std. Error"], 4),
+  Z_Value = round(ringkasan_train[, "z value"], 4),
+  P_Value = sprintf("%.4f", ringkasan_train[, "Pr(>|z|)"]),
+  Keputusan = ifelse(
+    ringkasan_train[, "Pr(>|z|)"] < 0.05,
+    "Signifikan",
+    "Tidak Signifikan"
+  ),
+  row.names = NULL
+)
+
+# Menampilkan tabel dengan kable
+kable(
+  tabel_train,
+  caption = "Hasil Estimasi dan Uji Parsial (Wald) Model Regresi Logistik Data Training",
+  align = c("l", "r", "r", "r", "r", "c")
+)
+```
+
+## Prediksi dan *Confusion Matrix*
+
+```{r}
+# Menghitung probabilitas & kelas prediksi pada data testing
+Prob_Prediksi <- predict(Model_Train, newdata = Data_Test, type = "response")
+
+Prediksi_Risk <- factor(
+  ifelse(Prob_Prediksi >= 0.5, "Berisiko", "Tidak Berisiko"),
+  levels = c("Tidak Berisiko", "Berisiko")
+)
+
+# Tabel Confusion Matrix
+Confusion_Matrix <- table(Aktual = Data_Test$Risk, Prediksi = Prediksi_Risk)
+kable(Confusion_Matrix, caption = "Confusion Matrix pada Data Testing (Threshold = 0.5)")
+```
+
+## Fungsi Evaluasi Klasifikasi & Kurva ROC
+
+```{r}
+# Menghitung Metrik Evaluasi
+TN <- Confusion_Matrix["Tidak Berisiko", "Tidak Berisiko"]
+FP <- Confusion_Matrix["Tidak Berisiko", "Berisiko"]
+FN <- Confusion_Matrix["Berisiko", "Tidak Berisiko"]
+TP <- Confusion_Matrix["Berisiko", "Berisiko"]
+
+Akurasi      <- (TP + TN) / sum(Confusion_Matrix)
+Sensitivitas <- TP / (TP + FN)   # Recall
+Spesifisitas <- TN / (TN + FP)
+Presisi      <- TP / (TP + FP)
+F1_Score     <- 2 * (Presisi * Sensitivitas) / (Presisi + Sensitivitas)
+
+tabel_evaluasi <- data.frame(
+  Metrik = c("Akurasi", "Sensitivitas (Recall)", "Spesifisitas", "Presisi", "F1-Score"),
+  Nilai  = round(c(Akurasi, Sensitivitas, Spesifisitas, Presisi, F1_Score), 4)
+)
+
+kable(tabel_evaluasi, caption = "Ringkasan Metrik Evaluasi Model pada Data Testing", align = c("l", "r"))
+```
+
+```{r}
+# Visualisasi Confusion Matrix (Heatmap)
+df_cm <- as.data.frame(Confusion_Matrix)
+
+plot_cm <- ggplot(df_cm, aes(x = Prediksi, y = Aktual, fill = Freq)) +
+  geom_tile(color = "white", linewidth = 1.2) +
+  geom_text(aes(label = Freq), color = "white", fontface = "bold", size = 6) +
+  scale_fill_gradient(low = "lightblue", high = "red") +
+  labs(
+    title = "Confusion Matrix - Prediksi Risiko BNPL",
+    x = "Kelas Prediksi",
+    y = "Kelas Aktual",
+    fill = "Jumlah"
+  ) +
+  theme_minimal() +
+  theme(legend.position = "right")
+
+plot_cm
+ggsave("confusion_matrix_bnpl.png", plot = plot_cm, width = 7, height = 5, dpi = 300)
+```
+
+```{r}
+# Kurva ROC Model
+ROC_Model <- roc(
+  Data_Test$Risk, Prob_Prediksi,
+  levels = c("Tidak Berisiko", "Berisiko"),
+  direction = "<", quiet = TRUE
+)
+AUC_Model <- auc(ROC_Model)
+
+plot_roc <- ggroc(ROC_Model, color = "lightblue", linewidth = 1.2) +
+  geom_abline(intercept = 1, slope = 1, linetype = "dashed", color = "gray50") +
+  labs(
+    title = paste0("Kurva ROC Model Regres Logistik (AUC = ", round(AUC_Model, 4), ")"),
+    x = "Specificity", y = "Sensitivity"
+  ) +
+  theme_minimal()
+
+# Menampilkan grafik
+plot_roc
+
+# Menyimpan ke PNG
+ggsave("kurva_roc_bnpl.png", plot = plot_roc, width = 7, height = 5, dpi = 300)
+```
+
+Berdasarkan kurva ROC, diperoleh nilai AUC sebesar 0,6991. Nilai tersebut menunjukkan bahwa model regresi logistik memiliki kemampuan diskriminasi yang cukup dalam membedakan pelanggan yang berisiko mengalami keterlambatan pembayaran dan pelanggan yang membayar tepat waktu. Kurva ROC berada di atas garis diagonal, yang menunjukkan bahwa kemampuan model lebih baik dibandingkan klasifikasi secara acak. Namun, jika dikaitkan dengan hasil evaluasi menggunakan threshold 0,5, model masih memiliki sensitivitas yang rendah, yaitu sebesar 11,46%. Hal ini menunjukkan bahwa model belum optimal dalam mengidentifikasi pelanggan yang benar-benar berisiko.
+
+## Perbandingan *Threshold* Standar (`0,5`) vs. *Threshold* Optimal (*Youden Index*)
+
+```{r}
+# 1. Threshold 0.5 (Standar)
+Prediksi_Risk <- factor(
+  ifelse(Prob_Prediksi >= 0.5, "Berisiko", "Tidak Berisiko"),
+  levels = c("Tidak Berisiko", "Berisiko")
+)
+
+# 2. Threshold Optimal (Indeks Youden)
+Threshold_Optimal <- coords(
+  ROC_Model, x = "best", best.method = "youden",
+  ret = c("threshold", "sensitivity", "specificity")
+)
+kable(Threshold_Optimal, caption = "Nilai Threshold Optimal (Indeks Youden)")
+
+thr_opt <- as.numeric(Threshold_Optimal["threshold"])
+Prediksi_Optimal <- factor(
+  ifelse(Prob_Prediksi >= thr_opt, "Berisiko", "Tidak Berisiko"),
+  levels = c("Tidak Berisiko", "Berisiko")
+)
+
+# 3. Menghitung metrik secara standar dari Confusion Matrix
+cm_05  <- table(Aktual = Data_Test$Risk, Prediksi = Prediksi_Risk)
+cm_opt <- table(Aktual = Data_Test$Risk, Prediksi = Prediksi_Optimal)
+
+hitung_metrik <- function(cm) {
+  TN <- cm["Tidak Berisiko", "Tidak Berisiko"]
+  FP <- cm["Tidak Berisiko", "Berisiko"]
+  FN <- cm["Berisiko", "Tidak Berisiko"]
+  TP <- cm["Berisiko", "Berisiko"]
+  
+  akurasi  <- (TP + TN) / sum(cm)
+  sens     <- TP / (TP + FN)
+  spes     <- TN / (TN + FP)
+  presisi  <- TP / (TP + FP)
+  f1       <- 2 * (presisi * sens) / (presisi + sens)
+  
+  round(c(akurasi, sens, spes, presisi, f1) * 100, 2)
+}
+
+# 4. Tabel perbandingan metrik (%)
+Perbandingan_Model <- data.frame(
+  Metrik            = c("Akurasi", "Sensitivitas (Recall)", "Spesifisitas", "Presisi", "F1-Score"),
+  Threshold_0.5     = hitung_metrik(cm_05),
+  Threshold_Optimal = hitung_metrik(cm_opt)
+)
+
+kable(Perbandingan_Model, caption = "Perbandingan Performa Model (%) Berdasarkan Threshold")
+```
+
+```{r}
+plot_perbandingan <- Perbandingan_Model %>%
+  pivot_longer(-Metrik, names_to = "Skenario", values_to = "Nilai") %>%
+  ggplot(aes(x = Metrik, y = Nilai, fill = Skenario)) +
+  geom_col(position = position_dodge(0.75), width = 0.65) +
+  geom_text(
+    aes(label = paste0(Nilai, "%")),
+    position = position_dodge(0.75), vjust = -0.4, size = 3.2
+  ) +
+  scale_fill_manual(values = c("Threshold_0.5" = "lightblue", "Threshold_Optimal" = "red")) +
+  scale_y_continuous(limits = c(0, 112)) +
+  labs(title = "Perbandingan Metrik Evaluasi Berdasarkan Threshold", x = NULL, y = "Nilai (%)") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+# Menampilkan grafik
+plot_perbandingan
+
+# Menyimpan ke PNG (300 DPI)
+ggsave("perbandingan_threshold_bnpl.png", plot = plot_perbandingan, width = 8, height = 5, dpi = 300)
+```
+
+Penggunaan *threshold* optimal **0,1964** (indeks Youden) secara drastis meningkatkan **Sensitivity** dari **11,46%** menjadi **78,11%** dan **F1-Score** dari **19,62%** menjadi **47,11%**. Namun, terdapat *trade-off*: **Specificity** turun dari 98,37% ke 53,61%, **Precision** dari 68,03% ke 33,72%, dan **Accuracy** dari 78,20% ke 59,29%. Untuk kasus mitigasi risiko gagal bayar, *threshold* optimal lebih relevan ketika tujuan utamanya adalah menangkap sebanyak mungkin pelanggan berisiko.
+
+# Evaluasi Stabilitas Parameter dengan *Bootstrap*
+
+```{r}
+# Menentukan fungsi Bootstrap
+Bootstrap_Logistik <- function(data) {
+  
+  # Mengambil sampel dengan pengembalian
+  n <- nrow(data)
+  
+  Sampel_Bootstrap <- data[
+    sample(1:n, size = n, replace = TRUE),
+  ]
+  
+  # Membentuk model regresi logistik
+  Model_Bootstrap <- glm(
+    Risk ~ Customer_Age + Gender + Annual_Income +
+      Credit_Score + Purchase_Category + BNPL_Provider +
+      Purchase_Amount + Device_Type + Connection_Type +
+      Checkout_Time_Seconds + Browser,
+    data = Sampel_Bootstrap,
+    family = binomial(link = "logit")
+  )
+  
+  # Menyimpan koefisien model
+  return(coef(Model_Bootstrap))
+}
+```
+
+## Pengulangan *Bootstrap*
+
+```{r}
+# Menentukan jumlah pengulangan Bootstrap
+B <- 500
+
+# Menyimpan hasil Bootstrap
+set.seed(123)
+
+Hasil_Bootstrap <- replicate(
+  B,
+  Bootstrap_Logistik(Data_Train)
+)
+
+# Mengubah hasil menjadi data frame
+Hasil_Bootstrap <- as.data.frame(t(Hasil_Bootstrap))
+
+# Melihat hasil Bootstrap
+dim(Hasil_Bootstrap)
+head(Hasil_Bootstrap)
+```
+
+## Ringkasan Hasil *Bootstrap* (B = 500 Replikasi)
+
+```{r}
+Ringkasan_Bootstrap <- data.frame(
+  Koefisien    = names(Hasil_Bootstrap),
+  Rata_Rata    = sapply(Hasil_Bootstrap, mean),
+  SE_Bootstrap = sapply(Hasil_Bootstrap, sd),
+  CI_Bawah     = sapply(Hasil_Bootstrap, quantile, probs = 0.025),
+  CI_Atas      = sapply(Hasil_Bootstrap, quantile, probs = 0.975),
+  row.names    = NULL
+)
+Ringkasan_Bootstrap[, 2:5] <- round(Ringkasan_Bootstrap[, 2:5], 6)
+
+kable(Ringkasan_Bootstrap, caption = "Ringkasan Koefisien & Interval Kepercayaan Bootstrap 95% (B = 500)")
+```
+
+Berdasarkan hasil Bootstrap sebanyak 500 pengulangan, diperoleh estimasi rata-rata koefisien dan interval kepercayaan 95% untuk setiap variabel dalam model regresi logistik. Hasil menunjukkan bahwa variabel `Annual_Income`, `Credit_Score`, `Purchase_Category Home & Furniture`, `BNPL_Provider Afterpay`, `Connection_Type VPN`, dan `Checkout_Time_Seconds` memiliki interval kepercayaan yang tidak mencakup nol. Hal ini menunjukkan bahwa arah hubungan keenam variabel tersebut relatif konsisten pada pengulangan sampel Bootstrap. Sementara itu, variabel lainnya memiliki interval kepercayaan yang mencakup nol, sehingga estimasi koefisiennya masih menunjukkan ketidakpastian yang lebih besar. Secara keseluruhan, Bootstrap memberikan gambaran mengenai keragaman dan kestabilan estimasi koefisien regresi logistik terhadap perubahan sampel.
+
+## Distribusi *Bootstrap* Koefisien `Credit_Score`
+
+```{r}
+rata_cs <- mean(Hasil_Bootstrap$Credit_Score)
+
+plot_bootstrap_cs <- ggplot(Hasil_Bootstrap, aes(x = Credit_Score)) +
+  geom_histogram(bins = 30, fill = "lightblue", color = "white", alpha = 0.85) +
+  geom_vline(xintercept = rata_cs, color = "red", linetype = "dashed", linewidth = 1.1) +
+  labs(
+    title = "Distribusi Koefisien Bootstrap untuk Variabel Credit Score (B = 500)",
+    subtitle = paste0("Garis merah = rata-rata (", round(rata_cs, 5), ")"),
+    x = "Koefisien Credit Score (Log-Odds)", y = "Frekuensi"
+  ) +
+  theme_minimal()
+
+# Menampilkan grafik
+plot_bootstrap_cs
+
+# Menyimpan ke PNG (300 DPI)
+ggsave("bootstrap_credit_score_bnpl.png", plot = plot_bootstrap_cs, width = 8, height = 5, dpi = 300)
+```
+
+Berdasarkan histogram distribusi koefisien Bootstrap pada variabel `Credit_Score`, terlihat bahwa hasil estimasi dari 500 pengulangan terkonsentrasi di sekitar nilai rata-rata **-0,00413** (sekitar **-0,0041**). Seluruh distribusi koefisien berada di sebelah kiri nilai nol (dengan rentang sebaran sekitar **-0,0044** hingga **-0,0038**), yang menunjukkan bahwa estimasi koefisien `Credit_Score` secara konsisten bernilai negatif. Hasil ini sejalan dengan interval kepercayaan Bootstrap 95% sebesar **-0,0043** hingga **-0,0040** (nilai eksak: -0,004307 hingga -0,003972) yang tidak mencakup nilai nol. Dengan demikian, hubungan negatif antara `Credit_Score` dan risiko keterlambatan pembayaran terbukti stabil dan konsisten terhadap perubahan sampel (*resampling*).
+
+## *Forest Plot* Interval Kepercayaan *Bootstrap* 95% (Koefisien Berskala Kecil)
+
+```{r}
+Data_CI_Kecil <- Ringkasan_Bootstrap %>%
+  filter(Koefisien %in% c(
+    "Annual_Income", "Credit_Score",
+    "Checkout_Time_Seconds", "Purchase_CategoryHome & Furniture"
+  ))
+
+plot_ci_kecil <- ggplot(Data_CI_Kecil, aes(x = Rata_Rata, y = reorder(Koefisien, Rata_Rata))) +
+  geom_vline(xintercept = 0, color = "red", linetype = "dashed") +
+  geom_errorbarh(aes(xmin = CI_Bawah, xmax = CI_Atas), height = 0.25, color = "lightblue", linewidth = 1) +
+  geom_point(size = 3, color = "lightblue") +
+  labs(title = "CI Bootstrap 95% (Koefisien Berskala Kecil)", x = "Estimasi Koefisien", y = NULL) +
+  theme_minimal()
+
+# Menampilkan grafik
+plot_ci_kecil
+
+# Menyimpan ke PNG (300 DPI)
+ggsave("ci_bootstrap_kecil_bnpl.png", plot = plot_ci_kecil, width = 8, height = 5, dpi = 300)
+```
+
+# Kesimpulan dan Referensi
+
+## Kesimpulan
+
+1.  Berdasarkan Regresi Logistik Biner pada 50.000 transaksi BNPL, faktor yang signifikan memengaruhi risiko keterlambatan pembayaran adalah `Annual_Income`, `Credit_Score`, `BNPL_Provider` (Afterpay), `Device_Type` (Mobile), `Connection_Type` (VPN), dan `Checkout_Time_Seconds`. Faktor kategorik paling kuat adalah penggunaan **VPN** ($OR = 3{,}11$).
+2.  Model memiliki kemampuan diskriminasi cukup (**AUC = 0,6991**). Penyesuaian *threshold* ke nilai optimal **0,1964** meningkatkan kemampuan deteksi transaksi berisiko (*Sensitivity*) secara tajam dari **11,46%** menjadi **78,11%**.
+3.  Validasi internal menggunakan *Bootstrap* ($B = 500$) mengonfirmasi bahwa estimasi koefisien faktor-faktor utama bersifat stabil dan tidak melewati nol pada interval kepercayaan 95%.
+
+## Referensi
+
+- Berg, T., Burg, V., Gombović, A., & Puri, M. (2020). On the rise of FinTechs: Credit scoring using digital footprints. *The Review of Financial Studies*, 33(7), 2845–2897. <https://doi.org/10.1093/rfs/hhz099>
+
+<!-- -->
+
+- Bhanage, V. (2025). *Buy Now, Pay Later (BNPL) Dataset*. Kaggle. <https://www.kaggle.com/datasets/bhanageviraj/buy-now-pay-later-bnpl-dataset>
+
+- Di Maggio, M., Williams, E., & Katz, J. (2022). *Buy Now, Pay Later Credit: User Characteristics and Effects on Spending Patterns* (NBER Working Paper No. 30508). <https://doi.org/10.3386/w30508>
+
+- Efron, B. (1979). Bootstrap methods: Another look at the jackknife. *The Annals of Statistics*, 7(1), 1–26. <https://doi.org/10.1214/aos/1176344552>
+
+- Lessmann, S., Baesens, B., Seow, H. V., & Thomas, L. C. (2015). Benchmarking state-of-the-art classification algorithms for credit scoring. *European Journal of Operational Research*, 247(1), 124–136. <https://doi.org/10.1016/j.ejor.2015.05.030>
+
+- Steyerberg, E. W., Harrell, F. E., Jr., Borsboom, G. J. J. M., Eijkemans, M. J. C., Vergouwe, Y., & Habbema, J. D. F. (2001). Internal validation of predictive models: Efficiency of some procedures for logistic regression analysis. *Journal of Clinical Epidemiology*, 54(8), 774–781. <https://doi.org/10.1016/S0895-4356(01)00341-9>
+
+- Thomas, L. C. (2000). A survey of credit and behavioural scoring: Forecasting financial risk of lending to consumers. *International Journal of Forecasting*, 16(2), 149–172. <https://doi.org/10.1016/S0169-2070(00)00034-0>
