@@ -121,6 +121,6 @@ Penelitian ini memberikan gambaran mengenai faktor-faktor utama yang memengaruhi
 
 ## 👥 Tim Penyusun
 
-* **Eddy Junaidi** (`X1005261002`)
-* **Olivia Firdaus** (`M0501261071`)
-* **Juryke Prasetyaning Tyas** (`M0501261024`)
+* [**Eddy Junaidi**](https://github.com/eddyjuna) (`X1005261002`)
+* [**Olivia Firdaus**](https://github.com/oliviaafrds) (`M0501261071`)
+* [**Juryke Prasetyaning Tyas**](https://github.com/13juryke) (`M0501261024`)
