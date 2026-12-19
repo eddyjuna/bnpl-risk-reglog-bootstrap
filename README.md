@@ -8,7 +8,7 @@
 
 ## 📖 Pendahuluan
 
-Proyek ini menganalisis **faktor-faktor yang memengaruhi risiko keterlambatan pembayaran** (*late payment* dan *defaulted*) pada layanan *Buy Now, Pay Later* (BNPL) menggunakan pendekatan **Regresi Logistik Biner** dan uji kestabilan parameter dengan **resampling Bootstrap**. Analisis ini bertujuan memberikan gambaran kuantitatif dan dasar evaluasi risiko kredit (*credit scoring*) yang andal dan tervalidasi.
+Proyek ini menganalisis **faktor-faktor yang memengaruhi risiko keterlambatan pembayaran** (*late payment* dan *defaulted*) pada layanan *Buy Now, Pay Later* (BNPL) menggunakan pendekatan **Regresi Logistik Biner** dan uji kestabilan parameter dengan **_resampling Bootstrap_**. Analisis ini bertujuan memberikan gambaran kuantitatif dan dasar evaluasi risiko kredit (*credit scoring*) yang andal dan tervalidasi.
 
 ## 💡 Latar Belakang
 
@@ -18,16 +18,15 @@ Oleh karena itu, penyedia layanan membutuhkan model prediksi risiko kredit yang 
 
 ## 🎯 Tujuan Penelitian
 
-1. **Mengeksplorasi** karakteristik dan pola transaksi pengguna layanan BNPL.
-2. **Mengidentifikasi** faktor-faktor yang berpengaruh signifikan terhadap risiko keterlambatan pembayaran melalui Regresi Logistik Biner dan *Odds Ratio* (OR).
-3. **Mengevaluasi** performa klasifikasi model serta membandingkan *threshold* standar (`0,5`) dengan *threshold* optimal (*Youden Index*).
-4. **Menguji kestabilan** estimasi koefisien model menggunakan *resampling Bootstrap* (`B = 500`).
+1. **Mengeksplorasi** karakteristik dan pola transaksi pengguna layanan BNPL sebagai dasar pemahaman awal terhadap distribusi risiko keterlambatan pembayaran.
+2. **Mengidentifikasi** faktor-faktor yang berpengaruh signifikan terhadap peluang keterlambatan pembayaran atau gagal bayar (*defaulted*) pada layanan BNPL melalui model Regresi Logistik Biner dan nilai *Odds Ratio* (OR).
+3. **Mengevaluasi** performa klasifikasi model prediksi risiko kredit menggunakan metrik evaluasi komprehensif serta membandingkan efektivitas *threshold* standar dan *threshold* optimal.
+4. **Menguji kestabilan dan konsistensi** estimasi koefisien model menggunakan metode *resampling Bootstrap* untuk memvalidasi keandalan internal model.
 
 ## 📊 Data dan Variabel
 
-* 📌 **Sumber Data:** Kaggle - *Buy Now, Pay Later (BNPL) Dataset* (Viraj Bhanage) 
-* 📅 **Tahun:** 2026
-* 📍 **Unit Analisis:** 50.000 baris transaksi (data sintetis, 0 *missing value* & 0 duplikat)
+* 📌 **Sumber Data:** [Kaggle - *Buy Now, Pay Later (BNPL) Dataset* (Viraj Bhanage)](https://www.kaggle.com/datasets/bhanageviraj/buy-now-pay-later-bnpl-dataset) 
+* 📍 **Unit Analisis:** 50.000 baris transaksi
 * 🧩 **Variabel:** 11 variabel prediktor (`X1`–`X11`) dan 1 variabel respon biner (`Risk`)
 
 | Kode / Variabel | Tipe | Peran | Keterangan |
@@ -49,7 +48,7 @@ Oleh karena itu, penyedia layanan membutuhkan model prediksi risiko kredit yang 
 
 1. **Data Wrangling:** Impor data, pengecekan *missing value*/duplikasi, pembentukan target biner `Risk`, dan konversi tipe *factor* untuk peubah kategorik.
 2. **Exploratory Data Analysis (EDA):** Analisis distribusi status risiko, variabel numerik, proporsi risiko per kategori, serta korelasi antar variabel numerik.
-3. **Regresi Logistik Biner:** Pembagian data latih (80% / 39.999 observasi) dan data uji (20% / 10.001 observasi) secara terstratifikasi, estimasi MLE, uji signifikansi (LRT & Wald), evaluasi *Confusion Matrix*, kurva ROC/AUC, dan optimasi *threshold*.
+3. **Regresi Logistik Biner:** Pembagian data _training_ (80%) dan data _testing_ (20%) secara terstratifikasi, estimasi MLE, uji signifikansi (LRT & Wald), evaluasi *Confusion Matrix*, kurva ROC/AUC, dan optimasi *threshold*.
 4. **Resampling Bootstrap:** Pengambilan sampel ulang (*with replacement*) sebanyak `B = 500` replikasi untuk menghitung rata-rata koefisien, *standard error bootstrap*, dan interval kepercayaan 95%.
 
 ## 📈 Ringkasan Hasil & Visualisasi
@@ -67,19 +66,24 @@ Dari 50.000 transaksi, sebanyak **38.399 transaksi (76,80%)** berstatus Tidak Be
 </p>
 
 ### 2. Pemodelan Regresi Logistik Biner
-Secara simultan, variabel prediktor berpengaruh signifikan (*Likelihood Ratio Test*: Chi-Square = `4.634,556`, df = `22`, p < 0,05). Variabel yang signifikan secara parsial (α = 5%) meliputi:
-* **Connection_Type (VPN):** `OR = 3,1371` — faktor kategorik terkuat; transaksi dengan VPN memiliki *odds* berisiko sekitar **3,14 kali** dibanding 4G/5G.
-* **BNPL_Provider (Afterpay):** `OR = 1,1747` — *odds* berisiko **17,47% lebih tinggi** dibanding Affirm.
-* **Credit_Score:** `OR = 0,9959` — setiap kenaikan 1 poin menurunkan *odds* berisiko sekitar **0,41%**.
-* **Annual_Income:** berpengaruh negatif signifikan (semakin tinggi pendapatan, risiko makin rendah).
-* **Purchase_Category (Home & Furniture):** `OR = 0,9077` — berpengaruh signifikan menurunkan risiko.
-* **Checkout_Time_Second:** `OR = 0,9995` — berpengaruh negatif signifikan.
+Secara simultan, variabel prediktor berpengaruh signifikan terhadap risiko keterlambatan pembayaran (*Likelihood Ratio Test*: Chi-Square = `4.634,556`, df = `22`, p < 0,05). Berikut ringkasan pengaruh secara parsial (α = 5%):
+
+**Variabel Signifikan:**
+- **Connection_Type (VPN):** `OR = 3,1371` : faktor kategorik terkuat; transaksi dengan VPN memiliki *odds* berisiko sekitar **3,14 kali** dibanding koneksi 4G/5G.
+- **BNPL_Provider (Afterpay):** `OR = 1,1747` : pengguna Afterpay memiliki *odds* berisiko **17,47% lebih tinggi** dibanding Affirm.
+- **Credit_Score:** `β = -0,0041` | `OR = 0,9959` : setiap kenaikan 1 satuan skor kredit menurunkan *odds* berisiko sekitar **0,41%**.
+- **Annual_Income:** berpengaruh negatif signifikan (p < 0,05) : semakin tinggi pendapatan tahunan, kecenderungan risiko semakin rendah.
+- **Checkout_Time_Seconds:** `OR = 0,9995` : setiap tambahan 1 detik waktu *checkout* menurunkan *odds* berisiko sekitar **0,05%**.
+
+**Variabel Tidak Signifikan:**
+- **Customer_Age:** `β = 0,0014` (p = `0,1165`) : usia pelanggan tidak berpengaruh signifikan terhadap risiko keterlambatan.
+- **Purchase_Amount:** (p = `0,7516`) : nominal transaksi tidak berpengaruh signifikan terhadap risiko keterlambatan.
 
 <p align="center">
   <img src="Images/forest_plot_or_bnpl.png" alt="Forest Plot Odds Ratio" width="75%">
 </p>
 
-### 3. Evaluasi Performa Model (Data Uji)
+### 3. Evaluasi Performa Model (Data Testing)
 
 | Metrik Evaluasi | Threshold Standar (0,5) | Threshold Optimal (0,1964) |
 | :--- | :---: | :---: |
@@ -89,27 +93,34 @@ Secara simultan, variabel prediktor berpengaruh signifikan (*Likelihood Ratio Te
 | **F1-Score** | 19,62% | 47,11% |
 | **AUC (ROC)** | 0,6991 | 0,6991 |
 
+Optimasi *threshold* dengan **indeks Youden** (`0,1964`) meningkatkan sensitivitas (`11,46%` → **`78,11%`**) dan F1-Score (`19,62%` → **`47,11%`**), meski akurasi (`59,29%`) dan spesifisitas (`53,61%`) menurun. Nilai ini lebih cocok jika fokus utama adalah meminimalkan transaksi berisiko yang terlewat.
+
 <p align="center">
-  <img src="Images/confusion_matrix_bnpl.png" alt="Confusion Matrix" width="60%">
+  <img src="Images/kurva_roc_bnpl.png" alt="Kurva ROC" width="48%">
 </p>
 
 ### 4. Uji Stabilitas Bootstrap (B = 500)
 Hasil *resampling Bootstrap* mengonfirmasi bahwa estimasi koefisien untuk variabel **Credit_Score**, **Annual_Income**, **Purchase_Category (Home & Furniture)**, **BNPL_Provider (Afterpay)**, **Connection_Type (VPN)**, dan **Checkout_Time_Seconds** stabil karena interval kepercayaan 95%-nya tidak mencakup angka nol. Sebaliknya, **Customer_Age** dan **Purchase_Amount** masih mencakup angka nol.
 
+| Parameter | Rata-rata Bootstrap | SE Bootstrap | CI 95% Bawah | CI 95% Atas |
+| :--- | :---: | :---: | :---: | :---: |
+| **Intercept** | 1,118887 | 0,085324 | 0,954282 | 1,283518 |
+| **Credit_Score** | -0,004134 | 0,000084 | -0,004307 | -0,003972 |
+| **Purchase_Amount** | -0,000009 | 0,000032 | -0,000074 | 0,000053 |
+| **Customer_Age** | 0,001445 | 0,000979 | -0,000516 | 0,003304 |
+| **Annual_Income** | -0,000003 | 0,000000* | -0,000004 | -0,000002 |
+
 <p align="center">
-  <img src="Images/bootstrap_credit_score_bnpl.png" alt="Bootstrap Credit Score" width="48%">
   <img src="Images/ci_bootstrap_kecil_bnpl.png" alt="CI Bootstrap 95%" width="48%">
+  <img src="Images/bootstrap_credit_score_bnpl.png" alt="Bootstrap Credit Score" width="48%">
 </p>
 
 ## 💎 Kesimpulan & Manfaat
 
-Penelitian ini mengidentifikasi faktor utama risiko keterlambatan pembayaran BNPL serta membuktikan bahwa penggunaan *threshold* optimal (`0,1964`) jauh lebih efektif dalam mendeteksi transaksi berisiko dibandingkan *threshold* standar (`0,5`). Hasil ini dapat dimanfaatkan penyedia layanan BNPL untuk memperkuat sistem *credit scoring*—khususnya dengan memperhatikan skor kredit, pendapatan tahunan, serta deteksi penggunaan koneksi **VPN**.
+Penelitian ini memberikan gambaran mengenai faktor-faktor utama yang memengaruhi risiko keterlambatan pembayaran pada layanan BNPL, dengan penggunaan koneksi **VPN**, skor kredit, dan pendapatan tahunan sebagai determinan yang signifikan serta stabil secara statistik. Selain itu, penerapan *threshold* optimal terbukti mampu meningkatkan kemampuan model dalam mendeteksi transaksi berisiko. Secara umum, hasil ini dapat dimanfaatkan oleh penyedia layanan BNPL untuk memperkuat sistem penilaian risiko kredit (*credit scoring*) agar lebih tepat sasaran, sekaligus menjadi landasan bagi penelitian selanjutnya dalam mengembangkan model prediksi menggunakan metode klasifikasi lain maupun data transaksi aktual.
 
 ## 👥 Tim Penyusun
 
 * **Eddy Junaidi** (`X1005261002`)
 * **Olivia Firdaus** (`M0501261071`)
 * **Juryke Prasetyaning Tyas** (`M0501261024`)
-```[cite: 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
-
-*(Catatan kecil: saya juga melihat Anda memiliki file `distribusi_numerik_bnpl.png` di folder gambar[cite: 22]. Jika ingin ikut ditampilkan, cukup tambahkan `<img src="Images/distribusi_numerik_bnpl.png" width="48%">` di bagian EDA).*
