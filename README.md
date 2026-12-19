@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="Images/BNPL_Payment_Delay_Risk_Infographic.png" alt="Banner Analisis Risiko Keterlambatan Pembayaran BNPL" width="100%">
+</p>
 <h1 align="center">Analisis Faktor-Faktor yang Memengaruhi Risiko Keterlambatan Pembayaran pada Layanan Buy Now, Pay Later (BNPL)</h1>
 <p align="center"><b>Pemrograman Statistika (STA2561) • Menggunakan Regresi Logistik Biner & Bootstrap </b></p>
 
